@@ -12,6 +12,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="stylesheet" href="style.css">
+<style>
+.toast{visibility:hidden;opacity:0;pointer-events:none;transition:transform .25s,opacity .2s,visibility 0s .25s}
+.toast.on{visibility:visible;opacity:1;pointer-events:auto;transition:transform .25s,opacity .2s}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -21,6 +25,7 @@
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Annuler</button></div>
 <script src="communes.js"></script>
+<script src="migration.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
