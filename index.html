@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0a84ff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Carnet de courses</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--txt:#111;--sub:#6e6e73;--line:#e0e0e5;--blue:#0a84ff;--green:#30a14e;--orange:#f0900a;--red:#e5372f}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--txt:#f2f2f7;--sub:#9a9aa0;--line:#38383a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+#app{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 14px}
+h1{font-size:22px;margin:4px 0 12px}
+h2{font-size:16px;margin:18px 0 8px;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.grow{flex:1}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--blue);color:#fff;cursor:pointer}
+button.sec{background:var(--line);color:var(--txt)}
+button.red{background:var(--red)}
+button.arrow{background:var(--card);color:var(--blue);font-size:22px;padding:6px 14px}
+input,select,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+.datebtn{background:none;color:var(--txt);font-weight:600;font-size:18px;text-align:center;flex:1;position:relative}
+.datebtn input{position:absolute;inset:0;opacity:0;width:100%}
+.counters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:10px 0}
+.counter{background:var(--card);border-radius:14px;padding:10px;text-align:center}
+.counter b{display:block;font-size:26px}
+.counter.main{background:var(--blue);color:#fff}.counter.main b{font-size:40px}
+.counter small{color:inherit;opacity:.75}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick button{background:var(--card);color:var(--txt);text-align:left;padding:10px;border:1px solid var(--line);font-size:14px}
+.quick button small{display:block;color:var(--sub)}
+.course{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.course:last-child{border:0}
+.num{background:var(--blue);color:#fff;border-radius:8px;min-width:34px;text-align:center;padding:4px 0;font-weight:600;font-size:14px}
+.badge{font-size:12px;border-radius:6px;padding:2px 6px;background:var(--line)}
+.badge.Payée{background:var(--green);color:#fff}.badge.Envoyée{background:var(--orange);color:#fff}
+.empty{color:var(--sub);text-align:center;padding:16px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:10px 0 8px;font-size:12px}
+nav button.on{color:var(--blue);font-weight:600}
+nav button span{display:block;font-size:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.ecart.ok{color:var(--green)}.ecart.warn{color:var(--orange)}.ecart.bad{color:var(--red)}
+.bar{height:14px;background:var(--blue);border-radius:4px;min-width:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav"></nav>
+<div id="modal"></div>
+<script>
+(function(){
+"use strict";
+var KEY="carnetCoursesV1";
+var MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+var JOURS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+var STATUTS=["À faire","Envoyée","Payée"];
+var COMMUNES=["Cannes","Nice","Antibes","Juan-les-Pins","Cagnes-sur-Mer","Grasse","Mougins","Mandelieu-la-Napoule","Le Cannet","Vallauris","Golfe-Juan","Biot","Valbonne","Sophia Antipolis","Villeneuve-Loubet","Saint-Laurent-du-Var","Vence","Saint-Paul-de-Vence","La Colle-sur-Loup","Villefranche-sur-Mer","Beaulieu-sur-Mer","Saint-Jean-Cap-Ferrat","Eze","Cap-d'Ail","Menton","Roquebrune-Cap-Martin","Monaco","Monte-Carlo","Beausoleil","Théoule-sur-Mer","Saint-Raphaël","Fréjus","Saint-Tropez","Sainte-Maxime","Cogolin","Grimaud","Ramatuelle","Hyères","Toulon","Le Lavandou","Bandol","Sanary-sur-Mer","La Seyne-sur-Mer","Draguignan","Les Arcs","Le Muy","Roquebrune-sur-Argens","Puget-sur-Argens","Aéroport Nice","Gare de Cannes","Gare de Nice"];
+
+function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.courses)return d}catch(e){}return{courses:[],suivi:{}}}
+var S=load();
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function pad(n){return n<10?"0"+n:""+n}
+function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function parse(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function eur(n){return (Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"}
+function $(id){return document.getElementById(id)}
+
+var tab="jour",cur=iso(new Date()),moisCur=cur.slice(0,7),anCur=new Date().getFullYear();
+
+function monday(d){var x=new Date(d);var w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);x.setHours(0,0,0,0);return x}
+function coursesDay(s){return S.courses.filter(function(c){return c.date===s})}
+function coursesMonth(m){return S.courses.filter(function(c){return c.date.slice(0,7)===m})}
+function coursesWeek(s){var m=monday(parse(s)),e=new Date(m);e.setDate(e.getDate()+7);var a=iso(m),b=iso(e);return S.courses.filter(function(c){return c.date>=a&&c.date<b})}
+function sortC(a,b){return a.date===b.date?(a.t||0)-(b.t||0):(a.date<b.date?-1:1)}
+function numInMonth(c){var l=coursesMonth(c.date.slice(0,7)).sort(sortC);return l.indexOf(c)+1}
+function lastPrice(dep,arr,cli){var l=S.courses.filter(function(c){return c.dep===dep&&c.arr===arr&&c.cli===cli}).sort(sortC);return l.length?l[l.length-1].prix:0}
+function trajets(){var m={};S.courses.forEach(function(c){var k=c.dep+"|"+c.arr+"|"+c.cli;m[k]=m[k]||{dep:c.dep,arr:c.arr,cli:c.cli,n:0};m[k].n++});return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.n-a.n}).slice(0,12)}
+function clients(){var m={};S.courses.forEach(function(c){if(c.cli)m[c.cli]=1});return Object.keys(m).sort()}
+
+function addCourse(o){o.id=uid();o.t=Date.now();S.courses.push(o);save()}
+
+function renderNav(){
+ var t=[["jour","📅","Jour"],["mois","🗓️","Mois"],["bilan","📊","Bilan"],["suivi","🧾","Suivi"],["reglages","⚙️","Réglages"]];
+ $("nav").innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+'</button>'}).join("");
+ Array.prototype.forEach.call($("nav").querySelectorAll("button"),function(b){b.onclick=function(){tab=b.getAttribute("data-t");render()}});
+}
+
+function dateLabel(s){var d=parse(s);return JOURS[d.getDay()]+" "+d.getDate()+" "+MOIS[d.getMonth()].toLowerCase()+" "+d.getFullYear()}
+
+function courseRow(c){
+ return '<div class="course" data-id="'+c.id+'"><div class="num">n°'+numInMonth(c)+'</div><div class="grow"><div>'+esc(c.dep)+' → '+esc(c.arr)+'</div><small style="color:var(--sub)">'+esc(c.cli||"—")+'</small></div><div style="text-align:right"><b>'+eur(c.prix||0)+'</b><br><span class="badge '+esc(c.statut)+'">'+esc(c.statut)+'</span></div></div>';
+}
+function bindRows(root){Array.prototype.forEach.call(root.querySelectorAll(".course"),function(r){r.onclick=function(){var c=S.courses.filter(function(x){return x.id===r.getAttribute("data-id")})[0];if(c)openForm(c)}})}
+
+function viewJour(){
+ var l=coursesDay(cur).sort(sortC);
+ var h='<div class="row"><button class="arrow" id="prev">‹</button><button class="datebtn" id="dl">'+esc(dateLabel(cur))+'<input type="date" id="dp" value="'+cur+'"></button><button class="arrow" id="next">›</button></div>';
+ h+='<div class="counters"><div class="counter main"><b>'+l.length+'</b><small>Aujourd\'hui</small></div><div class="counter"><b>'+coursesWeek(cur).length+'</b><small>Semaine</small></div><div class="counter"><b>'+coursesMonth(cur.slice(0,7)).length+'</b><small>Mois</small></div></div>';
+ h+='<h2>Ajout rapide</h2>';
+ var tr=trajets();
+ if(tr.length){h+='<div class="quick">'+tr.map(function(t,i){return '<button data-i="'+i+'">'+esc(t.dep)+' → '+esc(t.arr)+'<small>'+esc(t.cli||"—")+' · '+eur(lastPrice(t.dep,t.arr,t.cli))+'</small></button>'}).join("")+'</div>'}
+ else h+='<div class="card empty">Les trajets habituels apparaîtront ici après tes premières courses.</div>';
+ h+='<div class="row" style="margin-top:10px"><button class="grow" id="add">+ Nouvelle course</button></div>';
+ h+='<h2>Courses du jour</h2><div class="card">'+(l.length?l.map(courseRow).join(""):'<div class="empty">Aucune course ce jour.</div>')+'</div>';
+ $("app").innerHTML=h;
+ $("prev").onclick=function(){var d=parse(cur);d.setDate(d.getDate()-1);cur=iso(d);render()};
+ $("next").onclick=function(){var d=parse(cur);d.setDate(d.getDate()+1);cur=iso(d);render()};
+ $("dp").onchange=function(e){if(e.target.value){cur=e.target.value;render()}};
+ $("add").onclick=function(){openForm(null)};
+ Array.prototype.forEach.call($("app").querySelectorAll(".quick button"),function(b){b.onclick=function(){var t=tr[+b.getAttribute("data-i")];addCourse({date:cur,dep:t.dep,arr:t.arr,cli:t.cli,prix:lastPrice(t.dep,t.arr,t.cli),statut:"À faire"});render()}});
+ bindRows($("app"));
+}
+
+function viewMois(){
+ var l=coursesMonth(moisCur).sort(sortC),tot=0;l.forEach(function(c){tot+=+c.prix||0});
+ var p=moisCur.split("-");
+ var h='<div class="row"><button class="arrow" id="mp">‹</button><div class="datebtn">'+MOIS[+p[1]-1]+' '+p[0]+'</div><button class="arrow" id="mn">›</button></div>';
+ h+='<div class="counters"><div class="counter main"><b>'+l.length+'</b><small>Courses</small></div><div class="counter" style="grid-column:span 2"><b>'+eur(tot)+'</b><small>Total</small></div></div>';
+ var last="";h+='<div class="card">';
+ if(!l.length)h+='<div class="empty">Aucune course ce mois.</div>';
+ l.forEach(function(c){if(c.date!==last){last=c.date;h+='<div style="color:var(--sub);font-size:13px;margin-top:8px">'+esc(dateLabel(c.date))+'</div>'}h+=courseRow(c)});
+ h+='</div>';$("app").innerHTML=h;
+ function sh(n){var d=new Date(+p[0],+p[1]-1+n,1);moisCur=d.getFullYear()+"-"+pad(d.getMonth()+1);render()}
+ $("mp").onclick=function(){sh(-1)};$("mn").onclick=function(){sh(1)};bindRows($("app"));
+}
+
+function viewBilan(){
+ var h='<div class="row"><button class="arrow" id="ap">‹</button><div class="datebtn">'+anCur+'</div><button class="arrow" id="an">›</button></div>';
+ var mx=1,rows=[],tc=0,tp=0,m;
+ for(m=0;m<12;m++){var k=anCur+"-"+pad(m+1),l=coursesMonth(k),t=0;l.forEach(function(c){t+=+c.prix||0});rows.push({m:m,n:l.length,t:t});tc+=l.length;tp+=t;if(l.length>mx)mx=l.length}
+ h+='<div class="counters"><div class="counter main"><b>'+tc+'</b><small>Courses</small></div><div class="counter" style="grid-column:span 2"><b>'+eur(tp)+'</b><small>Chiffre</small></div></div><div class="card">';
+ rows.forEach(function(r){h+='<div class="row" style="margin:6px 0"><div style="width:38px;font-size:13px">'+MOIS[r.m].slice(0,3)+'</div><div class="grow"><div class="bar" style="width:'+(r.n/mx*100)+'%"></div></div><div style="width:90px;text-align:right;font-size:13px">'+r.n+' · '+eur(r.t)+'</div></div>'});
+ h+='</div>';
+ var cl={};S.courses.filter(function(c){return c.date.slice(0,4)==String(anCur)}).forEach(function(c){var k=c.cli||"—";cl[k]=cl[k]||{n:0,t:0};cl[k].n++;cl[k].t+=+c.prix||0});
+ var ks=Object.keys(cl).sort(function(a,b){return cl[b].n-cl[a].n});
+ h+='<h2>Par client</h2><div class="card">'+(ks.length?'<table>'+ks.map(function(k){return '<tr><td>'+esc(k)+'</td><td>'+cl[k].n+'</td><td>'+eur(cl[k].t)+'</td></tr>'}).join("")+'</table>':'<div class="empty">Pas de données.</div>')+'</div>';
+ $("app").innerHTML=h;
+ $("ap").onclick=function(){anCur--;render()};$("an").onclick=function(){anCur++;render()};
+}
+
+function viewSuivi(){
+ var h='<div class="row"><button class="arrow" id="sp">‹</button><div class="datebtn">'+anCur+'</div><button class="arrow" id="sn">›</button></div><h1>Suivi facturation</h1>';
+ var T={dir:0,fac:0,urs:0,net:0,mine:0},m;
+ for(m=0;m<12;m++){
+  var k=anCur+"-"+pad(m+1),s=S.suivi[k]||{},mine=coursesMonth(k).length,dir=s.dir,hasDir=dir!==undefined&&dir!==""&&dir!==null;
+  var fac=+s.fac||0,urs=+s.urs||0,net=fac-urs;
+  T.mine+=mine;T.dir+=+dir||0;T.fac+=fac;T.urs+=urs;T.net+=net;
+  var ec="",cls="";
+  if(hasDir){var d=mine-dir;if(d===0){ec="Identique ✓";cls="ok"}else{ec="Écart : "+(d>0?"+":"")+d;cls=Math.abs(d)<=2?"warn":"bad"}}
+  h+='<div class="card"><div class="row between"><b>'+MOIS[m]+'</b><span class="badge '+esc(s.statut||"À faire")+'">'+esc(s.statut||"À faire")+'</span></div>'
+   +'<div class="row" style="margin-top:6px"><div class="grow">Mes courses : <b>'+mine+'</b></div><div class="grow">Direction : <b>'+(hasDir?dir:"—")+'</b></div></div>'
+   +(ec?'<div class="ecart '+cls+'"><b>'+ec+'</b></div>':'')
+   +'<div class="row" style="margin-top:6px"><div class="grow">Facture : '+eur(fac)+'</div><div class="grow">URSSAF : '+eur(urs)+'</div></div><div>Net encaissé : <b>'+eur(net)+'</b></div>'
+   +'<button class="sec" style="margin-top:8px" data-k="'+k+'">Modifier</button></div>';
+ }
+ var dd=T.mine-T.dir;
+ h+='<div class="card"><b>Totaux '+anCur+'</b><br>Mes courses : '+T.mine+' · Direction : '+T.dir+' · Écart : '+(dd>0?"+":"")+dd+'<br>Facturé : '+eur(T.fac)+' · URSSAF : '+eur(T.urs)+'<br>Net encaissé : <b>'+eur(T.net)+'</b></div>';
+ $("app").innerHTML=h;
+ $("sp").onclick=function(){anCur--;render()};$("sn").onclick=function(){anCur++;render()};
+ Array.prototype.forEach.call($("app").querySelectorAll("button[data-k]"),function(b){b.onclick=function(){openSuivi(b.getAttribute("data-k"))}});
+}
+
+function openSuivi(k){
+ var s=S.suivi[k]||{},p=k.split("-");
+ var h='<div class="modal"><div class="sheet"><h1>'+MOIS[+p[1]-1]+' '+p[0]+'</h1>'
+ +'<label>Courses selon la direction</label><input id="f_dir" type="number" inputmode="numeric" value="'+esc(s.dir==null?"":s.dir)+'">'
+ +'<label>Montant de la facture (€)</label><input id="f_fac" type="number" inputmode="decimal" step="0.01" value="'+esc(s.fac==null?"":s.fac)+'">'
+ +'<label>URSSAF (€)</label><input id="f_urs" type="number" inputmode="decimal" step="0.01" value="'+esc(s.urs==null?"":s.urs)+'">'
+ +'<label>Statut de la facture</label><select id="f_st">'+STATUTS.map(function(x){return '<option'+((s.statut||"À faire")===x?" selected":"")+'>'+x+'</option>'}).join("")+'</select>'
+ +'<label>Notes</label><textarea id="f_no" rows="3">'+esc(s.notes||"")+'</textarea>'
+ +'<div class="row" style="margin-top:14px"><button class="sec grow" id="x">Annuler</button><button class="grow" id="ok">Enregistrer</button></div></div></div>';
+ $("modal").innerHTML=h;
+ $("x").onclick=closeM;
+ $("ok").onclick=function(){S.suivi[k]={dir:$("f_dir").value===""?"":+$("f_dir").value,fac:+$("f_fac").value||0,urs:+$("f_urs").value||0,statut:$("f_st").value,notes:$("f_no").value};save();closeM();render()};
+}
+
+function closeM(){$("modal").innerHTML=""}
+
+function openForm(c){
+ var n=!c;c=c||{date:cur,dep:"",arr:"",cli:"",prix:"",statut:"À faire"};
+ var dl='<datalist id="cm">'+COMMUNES.map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist><datalist id="cl">'+clients().map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist>';
+ var h='<div class="modal"><div class="sheet"><h1>'+(n?"Nouvelle course":"Modifier la course")+'</h1>'+dl
+ +'<label>Date</label><input id="f_d" type="date" value="'+esc(c.date)+'">'
+ +'<label>Départ</label><input id="f_dep" list="cm" value="'+esc(c.dep)+'">'
+ +'<label>Arrivée</label><input id="f_arr" list="cm" value="'+esc(c.arr)+'">'
+ +'<label>Client</label><input id="f_cli" list="cl" value="'+esc(c.cli)+'">'
+ +'<label>Prix (€)</label><input id="f_p" type="number" inputmode="decimal" step="0.01" value="'+esc(c.prix)+'">'
+ +'<label>Statut</label><select id="f_s">'+STATUTS.map(function(x){return '<option'+(c.statut===x?" selected":"")+'>'+x+'</option>'}).join("")+'</select>'
+ +'<div class="row" style="margin-top:14px"><button class="sec grow" id="x">Annuler</button>'+(n?"":'<button class="red grow" id="del">Supprimer</button>')+'<button class="grow" id="ok">Enregistrer</button></div></div></div>';
+ $("modal").innerHTML=h;
+ $("x").onclick=closeM;
+ if(!n)$("del").onclick=function(){if(confirm("Supprimer cette course ?")){S.courses=S.courses.filter(function(x){return x.id!==c.id});save();closeM();render()}};
+ $("f_dep").onchange=$("f_arr").onchange=$("f_cli").onchange=function(){if(n&&!$("f_p").value){var p=lastPrice($("f_dep").value.trim(),$("f_arr").value.trim(),$("f_cli").value.trim());if(p)$("f_p").value=p}};
+ $("ok").onclick=function(){
+  var o={date:$("f_d").value||cur,dep:$("f_dep").value.trim(),arr:$("f_arr").value.trim(),cli:$("f_cli").value.trim(),prix:+$("f_p").value||0,statut:$("f_s").value};
+  if(!o.dep||!o.arr){alert("Indique un départ et une arrivée.");return}
+  if(n){addCourse(o);cur=o.date}else{c.date=o.date;c.dep=o.dep;c.arr=o.arr;c.cli=o.cli;c.prix=o.prix;c.statut=o.statut;save()}
+  closeM();render();
+ };
+}
+
+function download(name,text,type){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a)},500)}
+
+function viewReglages(){
+ var cl=clients();
+ var h='<h1>Réglages</h1>'
+ +'<div class="card"><b>Renommer un client partout</b><label>Client actuel</label><select id="r_old">'+cl.map(function(x){return '<option>'+esc(x)+'</option>'}).join("")+'</select><label>Nouveau nom</label><input id="r_new"><button style="margin-top:10px" id="r_ok">Renommer</button></div>'
+ +'<div class="card"><b>Sauvegarde</b><p style="color:var(--sub);margin:6px 0">Les données restent sur cet appareil. Fais une sauvegarde de temps en temps.</p><div class="row"><button class="grow" id="b_exp">Exporter (JSON)</button><button class="sec grow" id="b_csv">Exporter (CSV)</button></div><label>Restaurer une sauvegarde</label><input type="file" id="b_imp" accept=".json,application/json"></div>'
+ +'<div class="card"><b>Transfert vers un autre appareil</b><p style="color:var(--sub);margin:6px 0">Copie ce code, puis colle-le sur l\'autre appareil.</p><button class="sec" id="t_gen">Générer le code</button><textarea id="t_code" rows="3" style="margin-top:8px"></textarea><button style="margin-top:8px" id="t_use">Importer ce code</button></div>'
+ +'<div class="card"><b>Zone dangereuse</b><br><button class="red" style="margin-top:8px" id="wipe">Tout supprimer</button></div>';
+ $("app").innerHTML=h;
+ $("r_ok").onclick=function(){var o=$("r_old").value,nw=$("r_new").value.trim();if(!o||!nw){alert("Choisis un client et un nouveau nom.");return}var k=0;S.courses.forEach(function(c){if(c.cli===o){c.cli=nw;k++}});save();alert(k+" course(s) mises à jour.");render()};
+ $("b_exp").onclick=function(){download("carnet-courses-"+iso(new Date())+".json",JSON.stringify(S),"application/json")};
+ $("b_csv").onclick=function(){var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'};var r=[["Date","Départ","Arrivée","Client","Prix","Statut"].join(";")];S.courses.slice().sort(sortC).forEach(function(c){r.push([c.date,q(c.dep),q(c.arr),q(c.cli),c.prix,q(c.statut)].join(";"))});download("courses-"+iso(new Date())+".csv","\ufeff"+r.join("\n"),"text/csv")};
+ $("b_imp").onchange=function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var d=JSON.parse(rd.result);if(!d.courses)throw 1;if(confirm("Remplacer toutes les données actuelles ?")){S=d;S.suivi=S.suivi||{};save();render()}}catch(x){alert("Fichier non valide.")}};rd.readAsText(f)};
+ $("t_gen").onclick=function(){$("t_code").value=btoa(unescape(encodeURIComponent(JSON.stringify(S))))};
+ $("t_use").onclick=function(){try{var d=JSON.parse(decodeURIComponent(escape(atob($("t_code").value.trim()))));if(!d.courses)throw 1;if(confirm("Remplacer toutes les données actuelles ?")){S=d;S.suivi=S.suivi||{};save();render()}}catch(x){alert("Code non valide.")}};
+ $("wipe").onclick=function(){if(confirm("Supprimer TOUTES les données ?")&&confirm("Vraiment tout supprimer ? C'est définitif.")){S={courses:[],suivi:{}};save();render()}};
+}
+
+function render(){
+ renderNav();
+ ({jour:viewJour,mois:viewMois,bilan:viewBilan,suivi:viewSuivi,reglages:viewReglages})[tab]();
+ window.scrollTo(0,0);
+}
+render();
+})();
+</script>
+</body>
+</html>
